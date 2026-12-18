@@ -11,7 +11,9 @@ import java.time.LocalDate;
     GSA  2D/3D、参与解算的卫星数
     GSV  可见卫星数
 
-    注：GGA与RMC 都读到了、并且有效时，tryEmit()才生成一个GpsPoint
+    注：
+        1.GGA与RMC 都读到了、并且有效时，tryEmit()才生成一个GpsPoint;
+        2.同一时间的GGA等共用同一个EpochState对象
  */
 public final class EpochState
 {
@@ -108,7 +110,7 @@ public final class EpochState
 
     /** GSA 的定位模式：1=未定位，2=二维，3=三维；
      *
-     *<p> 注：-1 表示没收到
+     * <p>注：-1 表示没收到
      *
      */
     private int fixMode=-1;
@@ -208,8 +210,89 @@ public final class EpochState
             return true;
         }catch(RuntimeException ignored)
         {
+            //时间字段坏了就保持上一次的值,而不是退出程序
             return false;
         }
     }
+
+    /**
+     * 解析 RMC 的日期字段 ddmmyy
+     * @param ddmmyy NMEA 日期字段，例如 171226
+     */
+    public boolean setDate(String ddmmyy)
+    {
+        if(ddmmyy.length()<6)
+            return false;
+        try
+        {
+            int day=Integer.parseInt(ddmmyy.substring(0,2));
+            int month=Integer.parseInt(ddmmyy.substring(2,4));
+            int yy=Integer.parseInt(ddmmyy.substring(4));
+            /*
+                NMEA只给两位年份,因此世纪需要自己处理。这里选用80为界，可以表示1980~2079这一百年。
+                因为1983年，NMEA制定了NMEA-0183标准。
+             */
+            int year=yy>=80?1900+yy:2000+yy;
+            //创建一个表示指定日期的LocalDate对象
+            date=LocalDate.of(year,month,day);
+            return true;
+        }catch (RuntimeException ignore)
+        {
+            return false;
+            //日期坏了不影响经纬度，只是暂时生成不了带 UTC 的点
+        }
+    }
+
+    /**
+     * 写入 GGA 的字段
+     * <p>空字段或解析失败的值不会覆盖上一次的旧值；
+     * <p>是否生成点由tryEmit()统一判断
+     * @param lat       GGA纬度
+     * @param lon       GGA经度
+     * @param quality   GGA定位质量
+     * @param numSats   GGA的卫星数
+     * @param hdop      GGA的HDOP
+     * @param altMsl    GGA的海拔
+     * @param geoidSep  GGA的大地水准面差距
+     */
+    public void applyGga(double lat,double lon,int quality,int numSats,
+                         double hdop,double altMsl,double geoidSep)
+    {
+        if(!Double.isNaN(lat)&&!Double.isNaN(lon))
+        {
+            this.lat=lat;
+            this.lon=lon;
+        }
+        if(quality!=Integer.MIN_VALUE)
+        {
+            this.quality=quality;
+        }
+        if(numSats!=Integer.MIN_VALUE)
+        {
+            this.numSats=numSats;
+        }
+        if(!Double.isNaN(hdop))
+        {
+            this.hdop=hdop;
+        }
+        if(!Double.isNaN(altMsl))
+        {
+            this.altMsl=altMsl;
+        }
+        if(!Double.isNaN(geoidSep))
+        {
+            this.geoidSep=geoidSep;
+        }
+        haveGga=true;
+    }
+    /**
+     * 写入 RMC 的字段。
+     *
+     * @param valid      RMC 状态是否为 A
+     * @param lat        RMC 纬度(GGA 没给坐标时作为备份)
+     * @param lon        RMC 经度(同理)
+     * @param speedMps   已经换算成 m/s 的速度
+     * @param courseDeg  方向（度）
+     */
 
 }
