@@ -7,12 +7,13 @@ import java.time.format.DateTimeFormatter;
 
 public class GpsPoint
 {
+
     /*
         DateTimeFormatter：java.time的日期格式化类
         ofPattern("uuuu-MM-dd HH:mm:ss.SSS")：按模式创建格式化器
         withZone(ZoneOffset.UTC)：绑定UTC时区，返回新对象
     */
-    /**UTC时间格式化器*/
+    /** UTC时间格式化器(DateTimeFormatter的静态常量类型) */
     public static final DateTimeFormatter UTC_FORMAT=
             DateTimeFormatter.ofPattern("uuuu-MM-dd HH:mm:ss.SSS").withZone(ZoneOffset.UTC);
 
@@ -22,7 +23,7 @@ public class GpsPoint
         withZone(ZoneId.of("Asia/Shanghai"))：绑定北京时间，返回新对象
         注：Asia/Shanghai覆盖的就是整个中国标准时间（UTC+8），IANA的时区库中北京没有单独条目。
     */
-    /**北京时间格式化器*/
+    /** 北京时间格式化器(DateTimeFormatter的静态常量类型) */
     public static final DateTimeFormatter BEI_JING_FORMAT=
             DateTimeFormatter.ofPattern("uuuu-MM-dd HH:mm:ss.SSS").withZone(ZoneId.of("Asia/Shanghai"));
 
@@ -89,5 +90,86 @@ public class GpsPoint
         this.speedMps=speedMps;
         this.courseDeg=courseDeg;
         this.source=source;
+    }
+
+    //访问器
+    public Instant getUtc()
+    {
+        return utc;
+    }
+    public double getLat()
+    {
+        return lat;
+    }
+    public double getLon()
+    {
+        return lon;
+    }
+    public double getHeightM()
+    {
+        return heightM;
+    }
+    public double getMslM()
+    {
+        return mslM;
+    }
+    public int getFixType()
+    {
+        return fixType;
+    }
+    public int getSatellites()
+    {
+        return  satellites;
+    }
+    public double getHdop()
+    {
+        return hdop;
+    }
+    public double getSpeedMps()
+    {
+        return  speedMps;
+    }
+    public  double getCourseDeg()
+    {
+        return courseDeg;
+    }
+    public String getSource()
+    {
+        return source;
+    }
+
+    //检查是否是有效定位
+    public boolean hasFix()
+    {
+        return fixType>=2&&!Double.isNaN(lat)&&!Double.isNaN(lon);
+    }
+
+    //映射定位类型
+    public String fixName()
+    {
+        return switch (fixType)
+        {
+            case 2 ->"2D";
+            case 3->"3D";
+            default ->"未定位";
+        };
+    }
+
+    //返回UTC时间String文本
+    public String utcText()
+    {
+        return UTC_FORMAT.format(utc);
+    }
+
+    //返回北京时间String文本
+    public String beijingText()
+    {
+        return BEI_JING_FORMAT.format(utc);
+    }
+
+    @Override
+    public String toString()
+    {
+        return String.format("%s %.7f,%.7f %s",utc,lat,lon,fixName());
     }
 }
