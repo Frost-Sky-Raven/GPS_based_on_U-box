@@ -1,8 +1,8 @@
 package ingestion;
 
+import model.GpsPoint;
+
 public class NmeaParser
 {
-    /*
-    NMEA($GPGGA......->GpsPoint)
-     */
+
 }
