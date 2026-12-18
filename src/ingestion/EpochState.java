@@ -1,6 +1,10 @@
 package ingestion;
 
+import model.GpsPoint;
+
+import java.time.Instant;
 import java.time.LocalDate;
+import java.time.ZoneOffset;
 
 /** 状态记录器 */
 /*
@@ -18,6 +22,9 @@ import java.time.LocalDate;
 public final class EpochState
 {
     //变量
+    /** 1秒=1e9纳秒 */
+    private static final int NANOS_PER_SECOND=1000000000;
+
     /** 当前 UTC 日期
      *
      * <p>注：只从 RMC 的 ddmmyy 字段获得
@@ -117,6 +124,7 @@ public final class EpochState
 
     //方法
     /** 新开始的一秒：清掉上一秒的临时状态
+     *
      * <p>注：只结束当前这一秒，开始下一秒，但保留日期和上一秒时间用于连续判断
      */
     private void newEpoch()
@@ -140,6 +148,7 @@ public final class EpochState
     }
 
     /** 清空所有状态，准备解析新文件
+     *
      * <p>注：结束整个文件/整个解析过程，所有状态清零
      */
     public void reset()
@@ -217,6 +226,7 @@ public final class EpochState
 
     /**
      * 解析 RMC 的日期字段 ddmmyy
+     *
      * @param ddmmyy NMEA 日期字段，例如 171226
      */
     public boolean setDate(String ddmmyy)
@@ -245,6 +255,7 @@ public final class EpochState
 
     /**
      * 写入 GGA 的字段
+     *
      * <p>空字段或解析失败的值不会覆盖上一次的旧值；
      * <p>是否生成点由tryEmit()统一判断
      * @param lat       GGA纬度
@@ -285,8 +296,9 @@ public final class EpochState
         }
         haveGga=true;
     }
+
     /**
-     * 写入 RMC 的字段。
+     * 写入 RMC 的字段
      *
      * @param valid      RMC 状态是否为 A
      * @param lat        RMC 纬度(GGA 没给坐标时作为备份)
@@ -294,5 +306,126 @@ public final class EpochState
      * @param speedMps   已经换算成 m/s 的速度
      * @param courseDeg  方向（度）
      */
+    public void applyRmc(boolean valid,double lat,double lon,
+                         double speedMps,double courseDeg)
+    {
+        rmcValid=valid;
+        //如果这一秒 GGA 没有给经度或纬度，并且传入的RMC经纬度都不为空，就用 RMC 的经纬度
+        if(!Double.isNaN(lat)&&!Double.isNaN(lon)
+                &&(Double.isNaN(this.lat)||Double.isNaN(this.lon)))
+        {
+            this.lat=lat;
+            this.lon=lon;
+        }
+        if(!Double.isNaN(speedMps))
+        {
+            this.speedMps=speedMps;
+        }
+        if(!Double.isNaN(courseDeg))
+        {
+            this.courseDeg=courseDeg;
+        }
+        haveRmc=true;
+    }
 
+    /**
+     * 写入 GSA 的字段
+     *
+     * @param fixMode   1=未定位，2=二维，3=三维
+     * @param usedSats  参与解算的卫星数
+     */
+    public void applyGsa(int fixMode,int usedSats)
+    {
+        if(fixMode!=Integer.MIN_VALUE)
+        {
+            this.fixMode=fixMode;
+        }
+        if(usedSats>0)
+        {
+            this.usedSats=usedSats;
+        }
+    }
+
+    /**
+     * 写入 GSV 的可见卫星数
+     *
+     * @param inView 可见卫星数
+     */
+    public void applyGsv(int inView)
+    {
+        if(inView!=Integer.MIN_VALUE)
+        {
+            gsvInView=inView;
+        }
+    }
+
+    /**
+     * 如果当前状态的 GGA、RMC 都齐了，就生成轨迹点。
+     *
+     * <p>只生成一次，之后同一秒再来 GGA/RMC 也不会重复生成。
+     */
+      public GpsPoint tryEmit()
+      {
+          //提交过||无GGA||无RMC
+          if(isemitted||!haveGga||!haveRmc)
+              return null;
+          //无日期||RMC定位无效||GGA定位无效
+          if(date==null||!rmcValid||quality<=0)
+              return null;
+          //经纬度至少有一个为空
+          if(Double.isNaN(lat)||Double.isNaN(lon))
+              return null;
+
+          /*
+            先计算整数秒wholeSeconds,
+            再用(todSeconds-wholeSeconds)*1000000000.0计算纳秒，*1e9可以减少误差，
+            由于round会让<1s的值近似到1s，
+            所以nanos要先和1s（即1e9）比较，
+            大于则要nanos-1e9，再wholeSeconds进一。
+            注：1s=1e9ns。
+           */
+          long wholeSeconds=(long)Math.floor(todSeconds);
+          int nanos=(int)Math.round((todSeconds-wholeSeconds)*NANOS_PER_SECOND);
+          if(nanos>=NANOS_PER_SECOND)
+          {
+              wholeSeconds++;
+              nanos-=NANOS_PER_SECOND;
+          }
+
+          /*
+            目的：
+                把「日期 + 当天秒数 + 纳秒」组合成一个完整的 UTC Instant
+
+             1. date.atStartOfDay():        当天 00:00:00 的 LocalDateTime
+             2. .toInstant(ZoneOffset.UTC): 把LocalDateTime解释为 UTC 时间，得到 Instant
+             3. .plusSeconds(wholeSeconds): 加上当天的整秒数
+             4. .plusNanos(nanos):          加上纳秒
+
+             注：
+                LocalDateTime 和 Instant 都是不可变对象，
+                每次 plusSeconds、plusNanos 都会返回一个新对象，
+                不会修改原对象。所以可以这样链式调用：
+           */
+          Instant utc=date.atStartOfDay().toInstant(ZoneOffset.UTC)
+                  .plusSeconds(wholeSeconds)
+                  .plusNanos(nanos);
+
+          //计算椭球高（椭球高 h = 海拔 H + 大地水准面差距 N）
+          double msl=altMsl;
+          double height=Double.NaN;
+          if(!Double.isNaN(msl)&&!Double.isNaN(geoidSep))
+          {
+              height=msl+geoidSep;
+          }
+
+          //给 GpsPoint 确定两个值：定位类型和卫星数量
+          int fix=(fixMode==2||fixMode==3)?fixMode:3;
+          int sats=usedSats>=0?usedSats:(numSats>=0?numSats:Math.max(gsvInView,0));
+
+          //通过校验后，创建一个不可变的轨迹点对象
+          GpsPoint point=new GpsPoint(utc,lat,lon,height,msl,fix,sats,
+                  hdop,speedMps,courseDeg,"NMEA");
+          isemitted=true;
+          return point;
+      }
 }
