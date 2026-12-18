@@ -17,27 +17,35 @@ public final class EpochState
 {
     //变量
     /** 当前 UTC 日期
-     *<p>注：只从 RMC 的 ddmmyy 字段获得
+     *
+     * <p>注：只从 RMC 的 ddmmyy 字段获得
+     *
      */
     /*
         LocalDate 和 Instant 都是 java.time 包里的时间类，
         但定位完全不同：LocalDate 表示"日历上的某一天"（没有时间、没有时区），
         Instant 表示"时间轴上的一个瞬间"（UTC 时间戳）。
      */
-    private LocalDate data;
+    private LocalDate date;
 
     /** 当前 UTC 当日秒，范围 [0, 86400);
-     *<p>注：86400s=24h。
+     *
+     * <p>注：86400s=24h。
+     *
      */
     private double todSeconds=Double.NaN;
 
     /** 上一句时间的当日秒
-     *<p>注：用来判断是否跨零点
+     *
+     * <p>注：用来判断是否跨零点
+     *
      */
     private  double lastTod=Double.NaN;
 
     /** 当前这一秒的“秒键”(“当前属于第几秒”)
-     *<p>注：用来判断是否要换组。
+     *
+     * <p>注：用来判断是否要换组。
+     *
      */
     private long lastSccondKey=Long.MIN_VALUE;
 
@@ -55,7 +63,9 @@ public final class EpochState
     private boolean haveGga;
 
     /** GGA 定位质量：0=无效，1=单点，2=差分，4=RTK...；
-     *<p> 注：-1 表示还没收到
+     *
+     * <p>注：-1 表示还没收到
+     *
      */
     private int quality=-1;
 
@@ -90,17 +100,23 @@ public final class EpochState
 
     //GSA
     /** GSA 里参与解算的卫星数；
-     *<p>注：-1 表示没收到 GSA
+     *
+     * <p>注：-1 表示没收到 GSA
+     *
      */
     private int usedSats=-1;
 
     /** GSA 的定位模式：1=未定位，2=二维，3=三维；
-     *<p>注：-1 表示没收到
+     *
+     *<p> 注：-1 表示没收到
+     *
      */
     private int fixMode=-1;
 
     //方法
-    /** 新开始的一秒：清掉上一秒的临时状态 */
+    /** 新开始的一秒：清掉上一秒的临时状态
+     * <p>注：只结束当前这一秒，开始下一秒，但保留日期和上一秒时间用于连续判断
+     */
     private void newEpoch()
     {
         haveGga=false;
@@ -121,15 +137,79 @@ public final class EpochState
         gsvInView=-1;
     }
 
-    /** 清空所有状态，准备解析新文件 */
+    /** 清空所有状态，准备解析新文件
+     * <p>注：结束整个文件/整个解析过程，所有状态清零
+     */
     public void reset()
     {
-        data=null;
+        date=null;
         todSeconds=Double.NaN;
         lastTod=Double.NaN;
         lastSccondKey=Long.MIN_VALUE;
         newEpoch();
     }
 
+    /**
+     *解析当前时间字段 hhmmss.ss
+     *
+     * <p>如果时间比上一句小很多，就认为跨过了零点，把日期加一天
+     *
+     * <p>注：tod < lastTod - 43200，表示:
+     *
+     * <p>当前时间比上一句时间倒退了超过 12 小时。这种情况通常不是时间出错，而是跨过了午夜零点。
+     *
+     * @param hhmmss NMEA 时间字段
+     * */
+    /*
+        问题:
+            在用随机生成的nmea数据测试时发现，在处理跨零点的数据后，午夜零点之后生成的点，时间戳会退回前一天，导致时间不连续。
+        原因：
+            GGA 的 hhmmss.ss 只有“当天的时分秒”，没有日期。
+            要把时间换算成完整的 Instant，还缺日期。
+            日期来自 RMC，但处理过程中可能遇到 GGA 先到、RMC 后到，或者 RMC 没有及时提供新日期。
+            因此程序需要自己判断：今天的 00:00:00 和昨天的 23:59:59 到底是不是连续的两秒。
+        修复：
+            加入下面的判断语句：
+            if(!Double.isNaN(lastTod)&&tod<lastTod-43200)
+            {
+                if(data!=null)
+                    data=data.plusDays(1);
+            }
+     */
+    public boolean setTime(String hhmmss)
+    {
+        if(hhmmss.length()<6)
+            return false;
+        try
+        {
+            int h=Integer.parseInt(hhmmss.substring(0,2));
+            int m=Integer.parseInt(hhmmss.substring(2,4));
+            double sec=Double.parseDouble(hhmmss.substring(4));
+            if(h>23||m>59||sec>59)
+                return false;
+            double tod=h*3600.0+m*60.0+sec;
+            //判断lastTod是否为空&&当前时间比上一句时间是否倒退了超过 12 小时
+            if(!Double.isNaN(lastTod)&&tod<lastTod-43200)
+            {
+                //date是否为空
+                if(date!=null)
+                    //日期加一天
+                    date=date.plusDays(1);
+            }
+            lastTod=tod;
+            todSeconds=tod;
+            //向下取整得到整秒，用于判断是否进入新的一秒
+            long key=(long)Math.floor(tod);
+            if(key!=lastSccondKey)
+            {
+                lastSccondKey=key;
+                newEpoch();
+            }
+            return true;
+        }catch(RuntimeException ignored)
+        {
+            return false;
+        }
+    }
 
 }
