@@ -70,7 +70,7 @@ public class NmeaParser
      * @param rawLine 原始行
      * @return 如果这一行刚好补全了当前历元，返回一个新点；否则返回 null
      */
-    public GpsPoint accpt(String rawLine)
+    public GpsPoint accept(String rawLine)
     {
         if(rawLine==null)
             return null;
