@@ -62,5 +62,55 @@ final class NmeaFields
 
     /**
      * 度分格式转十进制度
+     *
+     * <p>例：3016.8003表示30°16.8003′;
+     *
+     * @param value         原始字段
+     * @param hemisphere    半球(N/S或E/W)
+     * @param isLatitude    true=纬度，false=经度
      * */
+    static double parseDmm(String value,String hemisphere,boolean isLatitude)
+    {
+        if(value==null||value.isEmpty())
+            return Double.NaN;
+
+        //注：这里调用的是自己写的parseDouble
+        double v=parseDouble(value);
+        if(Double.isNaN(v))
+            return Double.NaN;
+
+        //deg->度：min->分;decimal->转换后的无符号十进制度
+        int deg=(int)(v/100.0);
+        double min=v-deg*100.0;
+        if(min<0||min>60)
+            return Double.NaN;
+        double decimal=deg+min/60.0;
+
+        //确定符号（正或负）
+        String h=hemisphere==null?"":hemisphere.trim().toUpperCase();
+        if(isLatitude)
+        {
+            /*
+                1.equals()判断h是否是“S”（比较内容）
+                  注：用“=”才是比较引用
+                2.在!"S".equals(h)基础上，
+                  !h.isEmpty()&&!"N".equals(h)表示非法输入。
+                  （半球字段既不是空串，也不是N，也不是S，因此判定为非法输入）
+             */
+            if("S".equals(h))
+                decimal=-decimal;
+            else if(!h.isEmpty()&&!"N".equals(h))
+                return Double.NaN;
+        }
+        else
+        {
+            if("W".equals(h))
+            {
+                decimal=-decimal;
+            }
+            else if(!h.isEmpty()&&!"E".equals(h))
+                return Double.NaN;
+        }
+        return decimal;
+    }
 }
