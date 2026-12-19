@@ -15,7 +15,7 @@ final class NmeaFields
     /**
      * 取String[] f中的第i的字段,越界返回空串
      *
-     * @param f 按逗号切好的字段数组;不包含记录头，即$GPRMC等
+     * @param f 按逗号切好的字段数组;不包含记录头(地址)，即$GPRMC等
      * @param i 字段下标
      * @return 去除首尾空白后的字段；越界返回 ""
      * */
@@ -46,7 +46,7 @@ final class NmeaFields
      *
      * @return 成功则返回int数据，反之返回Integer.MIN_VALUE
      */
-    static double parseInt(String s)
+    static int parseInt(String s)
     {
         if(s==null||s.isEmpty())
             return Integer.MIN_VALUE;
