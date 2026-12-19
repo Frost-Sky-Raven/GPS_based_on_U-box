@@ -220,7 +220,12 @@ public final class EpochState
         }
         catch(RuntimeException ignored)
         {
-            //时间字段坏了就保持上一次的值,而不是退出程序
+            /*
+            时间字段坏了就保持上一次的值,而不是退出程序
+            注：保存上一次的值：
+                一旦Integer.parseInt() 或 Double.parseDouble() 抛异常，
+                lastTod、todSeconds、lastSecondKey仍然保留之前成功解析的值
+             */
             return false;
         }
     }
