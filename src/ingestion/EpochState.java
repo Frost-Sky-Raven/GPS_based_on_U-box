@@ -209,6 +209,7 @@ public final class EpochState
             }
             lastTod=tod;
             todSeconds=tod;
+
             //向下取整得到整秒，用于判断是否进入新的一秒
             long key=(long)Math.floor(tod);
             if(key!=lastSccondKey)

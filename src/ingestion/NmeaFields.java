@@ -18,7 +18,8 @@ final class NmeaFields
      * @param f 按逗号切好的字段数组;不包含记录头(地址)，即$GPRMC等
      * @param i 字段下标
      * @return 去除首尾空白后的字段；越界返回 ""
-     * */
+     */
+    //注：这里的f为String[]，所以通过属性length获得长度(不是方法length())
     static String field(String[] f,int i)
     {
         return i>=0&&i<f.length?f[i].trim():"";
