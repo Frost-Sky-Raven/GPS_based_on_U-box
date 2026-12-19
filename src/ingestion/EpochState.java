@@ -16,7 +16,7 @@ import java.time.ZoneOffset;
     GSV  可见卫星数
 
     注：
-        1.GGA与RMC 都读到了、并且有效时，tryEmit()才生成一个GpsPoint;
+        1.GGA与RMC都读到了、并且有效时，tryEmit()才生成一个GpsPoint;
         2.同一时间的GGA等共用同一个EpochState对象
  */
 public final class EpochState
@@ -217,7 +217,8 @@ public final class EpochState
                 newEpoch();
             }
             return true;
-        }catch(RuntimeException ignored)
+        }
+        catch(RuntimeException ignored)
         {
             //时间字段坏了就保持上一次的值,而不是退出程序
             return false;
@@ -246,7 +247,8 @@ public final class EpochState
             //创建一个表示指定日期的LocalDate对象
             date=LocalDate.of(year,month,day);
             return true;
-        }catch (RuntimeException ignore)
+        }
+        catch (RuntimeException ignore)
         {
             return false;
             //日期坏了不影响经纬度，只是暂时生成不了带 UTC 的点
@@ -304,7 +306,7 @@ public final class EpochState
      * @param lat        RMC 纬度(GGA 没给坐标时作为备份)
      * @param lon        RMC 经度(同理)
      * @param speedMps   已经换算成 m/s 的速度
-     * @param courseDeg  方向（度）
+     * @param courseDeg  航向（度）
      */
     public void applyRmc(boolean valid,double lat,double lon,
                          double speedMps,double courseDeg)
@@ -363,6 +365,8 @@ public final class EpochState
      * 如果当前状态的 GGA、RMC 都齐了，就生成轨迹点。
      *
      * <p>只生成一次，之后同一秒再来 GGA/RMC 也不会重复生成。
+     *
+     * @return 返回GpsPoint
      */
       public GpsPoint tryEmit()
       {

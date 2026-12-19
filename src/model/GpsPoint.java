@@ -55,7 +55,7 @@ public class GpsPoint
     /** 地面速度，单位 m/s，未知为 NaN */
     private final double speedMps;
 
-    /** 方向，单位度，真北为 0、顺时针增大，未知为 NaN */
+    /** 航向，单位度，真北为 0、顺时针增大，未知为 NaN */
     private final double courseDeg;
 
     /** 数据来源，例如 NMEA、SERIAL、CSV */
@@ -73,7 +73,7 @@ public class GpsPoint
      * @param satellites 卫星数量
      * @param hdop       水平精度因子
      * @param speedMps   速度（m/s）
-     * @param courseDeg  方向（度）
+     * @param courseDeg  航向（度）
      * @param source     数据来源
      */
     public GpsPoint(Instant utc,double lat,double lon,double heightM,double mslM,int fixType,
