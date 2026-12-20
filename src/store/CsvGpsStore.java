@@ -139,7 +139,7 @@ public class CsvGpsStore implements GpsStore
     {
         if(writer==null)
             throw new IOException("CSV文件已关闭");
-        writer.printf("%s,%.9f,%.9f,%.3f,%.3f,%d,%d,%.3f,%.3f,%.3f,%s",
+        writer.printf("%s,%.9f,%.9f,%.3f,%.3f,%d,%d,%.3f,%.3f,%.3f,%s\n",
                 point.getUtc(),point.getLat(),point.getLon(),
                 point.getHeightM(), point.getMslM(), point.getFixType(),
                 point.getSatellites(), point.getHdop(), point.getSpeedMps(),
