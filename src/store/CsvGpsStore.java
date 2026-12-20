@@ -13,7 +13,12 @@ import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 
-/** 用 CSV 文件保存轨迹 */
+/**
+ * GpsStore 的 CSV 文件实现：把轨迹点逐行写入 UTF-8 文本文件，也能从该文件读回轨迹点。
+ *
+ * <p>每个 CsvGpsStore 对象对应一个 CSV 文件；构造时和 clear() 时会截断文件并写入表头。
+ * 文件写入器由 synchronized 实例方法保护，避免多个线程同时操作同一个 PrintWriter。
+ */
 public class CsvGpsStore implements GpsStore
 {
     /** CSV 表头 */
@@ -259,6 +264,7 @@ public class CsvGpsStore implements GpsStore
         return read(file);
     }
 
+    /** 清空当前 CSV 的旧轨迹，重新写入表头后继续记录。 */
     @Override
     public synchronized void clear() throws IOException
     {
@@ -276,6 +282,7 @@ public class CsvGpsStore implements GpsStore
         openNewFile();
     }
 
+    /** 关闭当前 CSV 写入器；重复调用是安全的。 */
     @Override
     public synchronized void close() throws IOException
     {

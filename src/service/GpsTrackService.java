@@ -295,7 +295,14 @@ public class GpsTrackService implements AutoCloseable
                 -points.get(0).getUtc().toEpochMilli())/1000.0;
     }
 
-
+    /**
+     * 关闭轨迹服务：把关闭操作委托给内部的存储对象。
+     *
+     * <p>通常由 try-with-resources 或 Main.shutdown() 调用；
+     * CsvGpsStore.close() 会关闭当前 PrintWriter。
+     *
+     * @throws IOException 关闭存储时发生 IO 错误
+     */
     @Override
     public void close() throws IOException
     {
@@ -318,4 +325,3 @@ public class GpsTrackService implements AutoCloseable
         store.close();
     }
 }
-

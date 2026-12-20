@@ -6,7 +6,13 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneOffset;
 
-/** 状态记录器 */
+/**
+ * 当前历元的聚合状态记录器。
+ *
+ * <p>同一秒内的 GGA、RMC、GSA、GSV 都写入同一个 EpochState，
+ * 由 tryEmit() 判断信息是否齐全、有效：齐全时生成并返回一个 GpsPoint，
+ * 否则返回 null。它不是线程安全的，调用方 GpsTrackService 通过同步方法串行访问。
+ */
 /*
     记录当前这一秒的状态
 
@@ -170,6 +176,7 @@ public final class EpochState
      * <p>当前时间比上一句时间倒退了超过 12 小时。这种情况通常不是时间出错，而是跨过了午夜零点。
      *
      * @param hhmmss NMEA 时间字段
+     * @return 时间合法并已更新状态时返回 true；格式或范围非法时返回 false
      * */
     /*
         问题:
@@ -372,7 +379,7 @@ public final class EpochState
      *
      * <p>只生成一次，之后同一秒再来 GGA/RMC 也不会重复生成。
      *
-     * @return 返回GpsPoint
+     * @return 条件满足时返回新生成的 GpsPoint；未收到完整、有效的定位信息时返回 null
      */
       public GpsPoint tryEmit()
       {

@@ -6,11 +6,15 @@ import java.io.IOException;
 import java.util.List;
 
 /**
- * 轨迹存储接口
+ * 轨迹存储接口：规定“保存一个点、读出全部点、清空、关闭”这四种能力。
+ *
+ * <p>服务层只依赖本接口，不直接依赖 CSV、数据库等具体实现；
+ * 当前实现是 {@link CsvGpsStore}。
  */
 /*
     1.AutoCloseable 只描述一种通用能力：这个对象使用完后可以调用 close() 释放资源。
-    2.在使用try-with-resources语法创建的资源，在进程退出后，JVM会自动调用close方法进行资源释放
+    2.用 try-with-resources 创建的资源，会在离开 try 块时自动调用 close() 释放资源，
+      不是等进程退出才调用。
     3.基本语法:
             try (资源声明) {
                 // 使用资源

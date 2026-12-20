@@ -5,6 +5,15 @@ package ingestion;
  */
 public final class GsaHandler implements NmeaHandler
 {
+    /**
+     * 解析 GSA 的定位模式和参与解算的卫星数，并写入当前历元状态。
+     *
+     * <p>f[1] 是定位模式（1=未定位，2=2D，3=3D）；
+     * f[2]～f[13] 是参与解算的卫星 PRN，只统计 1～32 范围内的编号。
+     *
+     * @param f     GSA 地址之后的字段数组
+     * @param state 当前共享的 EpochState
+     */
     @Override
     public void handle(String[] f,EpochState state)
     {

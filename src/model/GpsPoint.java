@@ -5,6 +5,17 @@ import java.time.ZoneId;
 import java.time.ZoneOffset;
 import java.time.format.DateTimeFormatter;
 
+/**
+ * 一个已经解析好的 GPS 轨迹点（不可变数据模型）。
+ *
+ * <p>GpsPoint 只保存结果，不负责解析 NMEA、不负责写 CSV：
+ * 解析由 {@link ingestion.NmeaParser} 和 {@code EpochState} 完成，
+ * 存储由 {@code CsvGpsStore} 完成，显示由 {@code ui.MapView} 和
+ * {@code ui.TrackPlaybackChart} 使用。
+ *
+ * <p>所有字段都是 private final，构造后不再修改；长度单位为米，速度为 m/s，
+ * 经纬度和航向单位为度，未知数值用 Double.NaN 表示。
+ */
 public class GpsPoint
 {
 
@@ -94,58 +105,71 @@ public class GpsPoint
     }
 
     //访问器
+    /** @return UTC 时刻 */
     public Instant getUtc()
     {
         return utc;
     }
+    /** @return 纬度（十进制度，北纬为正） */
     public double getLat()
     {
         return lat;
     }
+    /** @return 经度（十进制度，东经为正） */
     public double getLon()
     {
         return lon;
     }
+    /** @return 椭球高（米），未知为 NaN */
     public double getHeightM()
     {
         return heightM;
     }
+    /** @return 海拔（相对平均海平面，米），未知为 NaN */
     public double getMslM()
     {
         return mslM;
     }
+    /** @return 定位类型：1=未定位，2=2D，3=3D */
     public int getFixType()
     {
         return fixType;
     }
+    /** @return 卫星数量 */
     public int getSatellites()
     {
         return  satellites;
     }
+    /** @return 水平精度因子 HDOP，未知为 NaN */
     public double getHdop()
     {
         return hdop;
     }
+    /** @return 地面速度（m/s），未知为 NaN */
     public double getSpeedMps()
     {
         return  speedMps;
     }
+    /** @return 航向（度，真北为 0、顺时针增大），未知为 NaN */
     public  double getCourseDeg()
     {
         return courseDeg;
     }
+    /** @return 数据来源，例如 "NMEA" */
     public String getSource()
     {
         return source;
     }
 
     //检查是否是有效定位
+    /** @return 定位类型大于等于 2 且经纬度都已知时返回 true */
     public boolean hasFix()
     {
         return fixType>=2&&!Double.isNaN(lat)&&!Double.isNaN(lon);
     }
 
     //映射定位类型
+    /** @return 定位类型的中文显示文本："2D"、"3D" 或 "未定位" */
     public String fixName()
     {
         return switch (fixType)
@@ -157,17 +181,20 @@ public class GpsPoint
     }
 
     //返回UTC时间String文本
+    /** @return UTC 时间的可读文本 */
     public String utcText()
     {
         return UTC_FORMAT.format(utc);
     }
 
     //返回北京时间String文本
+    /** @return 同一时刻对应的北京时间可读文本 */
     public String beijingText()
     {
         return BEI_JING_FORMAT.format(utc);
     }
 
+    /** @return 适合打印的简短轨迹点文本 */
     @Override
     public String toString()
     {

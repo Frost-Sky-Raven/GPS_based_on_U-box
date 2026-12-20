@@ -5,6 +5,12 @@ package ingestion;
  */
 public final class GgaHandler implements NmeaHandler
 {
+    /**
+     * 解析一条 GGA 语句的字段并写入当前历元状态。
+     *
+     * @param f     GGA 地址之后的字段数组
+     * @param state 当前共享的 EpochState
+     */
     @Override
     public void handle(String[] f, EpochState state)
     {

@@ -5,6 +5,14 @@ package ingestion;
  */
 public final class GsvHandler implements NmeaHandler
 {
+    /**
+     * 读取 GSV 的可见卫星数并写入当前历元状态。
+     *
+     * <p>GSV 是可见卫星总数（f[2]），只在 GGA 没给卫星数时作为兜底。
+     *
+     * @param f     GSV 地址之后的字段数组
+     * @param state 当前共享的 EpochState
+     */
     @Override
     public void handle(String[] f,EpochState state)
     {

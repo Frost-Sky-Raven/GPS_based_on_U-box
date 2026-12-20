@@ -15,8 +15,15 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.stream.Stream;
 
+/**
+ * 项目验收测试：只用公开 API 验证 NMEA 解析、GpsTrackService 和 CsvGpsStore。
+ *
+ * <p>测试覆盖正常数据、圆形轨迹、无效定位日志以及 CSV 保存/读回，
+ * 不需要 JUnit，也不依赖 JavaFX 窗口。通过则打印 ALL TESTS PASSED。
+ */
 public class ProjectAcceptanceTest {
 
+    /** 依次运行解析器、服务和 CSV 往返、无效日志三组测试。 */
     public static void main(String[] args) throws Exception {
         testParserCounts();
         testValidTrajectoryAndCsvRoundTrip();
@@ -155,6 +162,7 @@ public class ProjectAcceptanceTest {
 
     // ---------- 工具方法 ----------
 
+    /** @return 工程 data 目录下的指定文件名 */
     private static Path data(String name) {
         return Path.of("data", name);
     }
@@ -176,12 +184,14 @@ public class ProjectAcceptanceTest {
         return count;
     }
 
+    /** @return 按 UTF-8 读取时文件中文本行的数量（用于校验 CSV 表头和数据行） */
     private static long countLines(Path file) throws IOException {
         try (Stream<String> lines = Files.lines(file, StandardCharsets.UTF_8)) {
             return lines.count();
         }
     }
 
+    /** 递归删除测试创建的临时目录，无论测试成功还是失败都由 finally 调用。 */
     private static void deleteTree(Path dir) throws IOException {
         try (Stream<Path> paths = Files.walk(dir)) {
             for (Path p : paths.sorted(Comparator.reverseOrder()).toList()) {
@@ -190,6 +200,12 @@ public class ProjectAcceptanceTest {
         }
     }
 
+    /**
+     * 断言辅助方法：条件不成立时抛出 AssertionError，成立时打印 PASS。
+     *
+     * @param condition 被测条件
+     * @param message   便于定位失败原因的说明
+     */
     private static void check(boolean condition, String message) {
         if (!condition) {
             throw new AssertionError("FAILED: " + message);
