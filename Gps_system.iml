@@ -7,5 +7,7 @@
     </content>
     <orderEntry type="inheritedJdk" />
     <orderEntry type="sourceFolder" forTests="false" />
+    <orderEntry type="library" name="JavaFX" level="project" />
+    <orderEntry type="library" name="jSerialComm" level="project" />
   </component>
 </module>

@@ -68,6 +68,7 @@ public class GpsPoint
      * @param utc        UTC 时刻
      * @param lat        纬度（度）
      * @param lon        经度（度）
+     * @param heightM    椭球高(米)
      * @param mslM       海拔（米）
      * @param fixType    定位类型：1/2/3
      * @param satellites 卫星数量
