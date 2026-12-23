@@ -1,0 +1,236 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>GPS 轨迹地图（高德 API）</title>
+  <style>
+    html, body, #map { height: 100%; margin: 0; padding: 0; }
+    body { background: #e9eef3; font-family: "Microsoft YaHei", "Segoe UI", sans-serif; }
+    #warn {
+      display: none; position: absolute; z-index: 1000; left: 50%; top: 50%;
+      transform: translate(-50%, -50%); padding: 10px 16px; border-radius: 6px;
+      background: rgba(255, 255, 255, 0.94); color: #b00020;
+      box-shadow: 0 2px 10px rgba(0, 0, 0, 0.2); white-space: nowrap;
+    }
+  </style>
+</head>
+<body>
+<div id="map"></div>
+<div id="warn">高德地图加载失败，请检查网络连接和地图 Key。</div>
+<script src="amap-key.js"></script>
+<script>
+  // ============ 1. 加载高德 JS API 2.0 ============
+  // 没有安全密钥时也可以加载；如果以后控制台给了 securityJsCode，会由 amap-key.js 设置。
+  if (window.AMAP_SECURITY_CODE) {
+    window._AMapSecurityConfig = { securityJsCode: window.AMAP_SECURITY_CODE };
+  }
+
+  let map = null;
+  let fullLine = null;
+  let progressLine = null;
+  let currentMarker = null;
+  let startMarker = null;
+  let endMarker = null;
+  let track = [];
+
+  function fail(message) {
+    const warn = document.getElementById('warn');
+    if (warn) {
+      warn.textContent = '高德地图加载失败：' + message;
+      warn.style.display = 'block';
+    }
+    try { alert('MAP_ERROR ' + message); } catch (e) { /* ignore */ }
+  }
+
+  function initMap() {
+    try {
+      if (typeof AMap === 'undefined') {
+        fail('AMap undefined');
+        return;
+      }
+      // 演示区域中心（GCJ-02）：杭州 30.28N / 120.15E 附近
+      map = new AMap.Map('map', {
+        zoom: 17,
+        center: [120.154711, 30.277686],
+        resizeEnable: true
+      });
+
+      fullLine = new AMap.Polyline({
+        path: [],
+        strokeColor: '#9e9e9e',
+        strokeWeight: 3,
+        strokeStyle: 'dashed',
+        map: map
+      });
+      progressLine = new AMap.Polyline({
+        path: [],
+        strokeColor: '#1f77b4',
+        strokeWeight: 5,
+        map: map
+      });
+      currentMarker = makeDot('#e53935', 16, [120.154711, 30.277686]);
+      currentMarker.hide();
+
+      map.on('complete', function () {
+        // 地图首屏加载完成；即使瓦片还在逐步加载，也可以开始画轨迹了
+      });
+      alert('MAP_READY');
+    } catch (e) {
+      fail(e && e.message ? e.message : String(e));
+    }
+  }
+
+  // 加载 JS API 脚本；本地 file:// 页面也能工作（Key 未限制域名时）
+  const script = document.createElement('script');
+  script.src = 'https://webapi.amap.com/maps?v=2.0&key=' + encodeURIComponent(window.AMAP_KEY || '');
+  script.onload = initMap;
+  script.onerror = function () { fail('script load failed'); };
+  document.head.appendChild(script);
+
+  // ============ 2. 标记工具 ============
+  function makeDot(color, size, position) {
+    const marker = new AMap.Marker({
+      position: position,
+      map: map,
+      offset: new AMap.Pixel(-size / 2, -size / 2),
+      content: '<div style="width:' + size + 'px;height:' + size + 'px;border-radius:50%;'
+        + 'background:' + color + ';border:2px solid #fff;'
+        + 'box-shadow:0 0 5px rgba(0,0,0,.35)"></div>'
+    });
+    return marker;
+  }
+
+  // ============ 3. WGS-84 → GCJ-02 ============
+  // GPS 输出 WGS-84；高德地图使用 GCJ-02，不转换会偏几百米。
+  const PI = Math.PI;
+  const A = 6378245.0;
+  const EE = 0.00669342162296594323;
+
+  function transformLat(x, y) {
+    let ret = -100.0 + 2.0 * x + 3.0 * y + 0.2 * y * y + 0.1 * x * y + 0.2 * Math.sqrt(Math.abs(x));
+    ret += (20.0 * Math.sin(6.0 * x * PI) + 20.0 * Math.sin(2.0 * x * PI)) * 2.0 / 3.0;
+    ret += (20.0 * Math.sin(y * PI) + 40.0 * Math.sin(y / 3.0 * PI)) * 2.0 / 3.0;
+    ret += (160.0 * Math.sin(y / 12.0 * PI) + 320.0 * Math.sin(y * PI / 30.0)) * 2.0 / 3.0;
+    return ret;
+  }
+
+  function transformLon(x, y) {
+    let ret = 300.0 + x + 2.0 * y + 0.1 * x * x + 0.1 * x * y + 0.1 * Math.sqrt(Math.abs(x));
+    ret += (20.0 * Math.sin(6.0 * x * PI) + 20.0 * Math.sin(2.0 * x * PI)) * 2.0 / 3.0;
+    ret += (20.0 * Math.sin(x * PI) + 40.0 * Math.sin(x / 3.0 * PI)) * 2.0 / 3.0;
+    ret += (150.0 * Math.sin(x / 12.0 * PI) + 300.0 * Math.sin(x / 30.0 * PI)) * 2.0 / 3.0;
+    return ret;
+  }
+
+  function wgs84ToGcj02(lat, lon) {
+    if (lon < 72.004 || lon > 137.8347 || lat < 0.8293 || lat > 55.8271) {
+      return [lat, lon];
+    }
+    let dLat = transformLat(lon - 105.0, lat - 35.0);
+    let dLon = transformLon(lon - 105.0, lat - 35.0);
+    const radLat = lat / 180.0 * PI;
+    let magic = Math.sin(radLat);
+    magic = 1 - EE * magic * magic;
+    const sqrtMagic = Math.sqrt(magic);
+    dLat = (dLat * 180.0) / ((A * (1 - EE)) / (magic * sqrtMagic) * PI);
+    dLon = (dLon * 180.0) / (A / sqrtMagic * Math.cos(radLat) * PI);
+    return [lat + dLat, lon + dLon];
+  }
+
+  // ============ 4. 给 JavaFX 调用的接口 ============
+  /**
+   * 替换整条轨迹。
+   * @param points [[lat, lon], ...]，WGS-84
+   */
+  function setTrack(points) {
+    if (!map) {
+      return;
+    }
+    track = (points || []).map(function (p) {
+      const g = wgs84ToGcj02(p[0], p[1]);
+      return [g[1], g[0]]; // 高德坐标顺序是 [经度, 纬度]
+    });
+    fullLine.setPath(track);
+    progressLine.setPath([]);
+    if (startMarker) { map.remove(startMarker); startMarker = null; }
+    if (endMarker) { map.remove(endMarker); endMarker = null; }
+    currentMarker.hide();
+
+    if (track.length === 0) {
+      map.setZoomAndCenter(17, [120.154711, 30.277686]);
+      return;
+    }
+    startMarker = makeDot('#2e7d32', 12, track[0]);
+    endMarker = makeDot('#6a1b9a', 10, track[track.length - 1]);
+    if (track.length > 1) {
+      map.setFitView([fullLine], false, [40, 40, 40, 40], 18);
+    } else {
+      map.setZoomAndCenter(18, track[0]);
+    }
+    setProgress(0);
+  }
+
+  /**
+   * 更新回放进度。
+   * @param count 已经回放的点数
+   */
+  function setProgress(count) {
+    if (!map) {
+      return;
+    }
+    if (track.length === 0) {
+      progressLine.setPath([]);
+      currentMarker.hide();
+      return;
+    }
+    const n = Math.max(0, Math.min(count, track.length));
+    progressLine.setPath(track.slice(0, n));
+    if (n > 0) {
+      currentMarker.setPosition(track[n - 1]);
+      currentMarker.show();
+    } else {
+      currentMarker.hide();
+    }
+  }
+
+  /**
+   * 串口实时模式：只追加一个新点，不重新 fitBounds，避免地图每秒跳动。
+   * @param lat 纬度（WGS-84）
+   * @param lon 经度（WGS-84）
+   */
+  function appendPoint(lat, lon) {
+    if (!map) {
+      return;
+    }
+    const g = wgs84ToGcj02(lat, lon);
+    const p = [g[1], g[0]];
+    track.push(p);
+    fullLine.setPath(track);
+    progressLine.setPath(track);
+    currentMarker.setPosition(p);
+    currentMarker.show();
+    if (!startMarker) {
+      startMarker = makeDot('#2e7d32', 12, track[0]);
+    }
+    if (endMarker) {
+      endMarker.setPosition(p);
+    } else {
+      endMarker = makeDot('#6a1b9a', 10, p);
+    }
+    if (track.length === 1) {
+      map.setZoomAndCenter(18, p);
+    } else {
+      map.panTo(p);
+    }
+  }
+
+  /** 页签从“轨迹图”切回地图时调用。 */
+  function invalidateMap() {
+    if (map) {
+      try { map.resize(); } catch (e) { /* ignore */ }
+    }
+  }
+</script>
+</body>
+</html>
