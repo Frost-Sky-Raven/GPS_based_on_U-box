@@ -1,0 +1,11 @@
+<component name="ProjectRunConfigurationManager">
+  <configuration default="false" name="Main (JavaFX)" type="Application" factoryName="Application">
+    <option name="MAIN_CLASS_NAME" value="app.Main" />
+    <module name="Gps_system" />
+    <option name="VM_PARAMETERS" value="-Djavafx.cachedir=&quot;$PROJECT_DIR$\.javafx-cache&quot; --module-path &quot;$PROJECT_DIR$\lib&quot; --add-modules javafx.controls,javafx.web --enable-native-access=javafx.graphics,javafx.web,javafx.media --enable-native-access=ALL-UNNAMED --sun-misc-unsafe-memory-access=allow" />
+    <option name="WORKING_DIRECTORY" value="$PROJECT_DIR$" />
+    <method v="2">
+      <option name="Make" enabled="true" />
+    </method>
+  </configuration>
+</component>
