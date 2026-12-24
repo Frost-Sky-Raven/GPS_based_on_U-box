@@ -1,6 +1,7 @@
 package ingestion;
 
 import com.fazecast.jSerialComm.SerialPort;
+import com.fazecast.jSerialComm.SerialPortTimeoutException;
 
 import java.io.BufferedReader;
 import java.io.IOException;
@@ -123,7 +124,9 @@ public class SerialPortReader implements AutoCloseable {
     /*
         调用 BufferedReader.readLine()：
             读到一行，就返回不含行尾换行符的字符串；
-            到达流末尾或此时暂时读不到数据时可能返回 null；
+            暂时读不到数据时会抛出 jSerialComm 的 SerialPortTimeoutException，
+            本方法把它当作“这一次没有数据”返回 null，让后台线程继续等待下一行；
+            到达流末尾时也可能返回 null；
             真正的 IO 失败则抛出 IOException。
         如果 reader 还没创建（未 open 或已经 close），直接返回 null，表示没有数据可读。
      */
@@ -131,7 +134,12 @@ public class SerialPortReader implements AutoCloseable {
         if (reader == null) {
             return null;
         }
-        return reader.readLine();
+        try {
+            return reader.readLine();
+        } catch (SerialPortTimeoutException e) {
+            // 1000 ms 没收到完整一行并不代表串口断开，继续等待后续数据。
+            return null;
+        }
     }
 
     /** 关闭串口；重复调用是安全的。 */
