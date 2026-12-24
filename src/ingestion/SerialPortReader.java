@@ -12,7 +12,7 @@ import java.util.List;
 /**
  * 串口读取器：打开 COM 口，按行读取 NMEA。
  *
- * <p>依赖 jSerialComm（工程 {@code lib/jSerialComm-2.11.0.jar}）。
+ * <p>依赖 jSerialComm（工程 {@code lib/jSerialComm-2.11.4.jar}）。
  * 这个类只负责“把字节读成一行文本”，NMEA 的语义交给
  * {@link NmeaParser}，这样两个类都好测试。
  */
