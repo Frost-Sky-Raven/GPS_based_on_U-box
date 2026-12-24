@@ -860,7 +860,7 @@ public class Main extends Application {
 
         VBox content = new VBox(8,
                 new Label("串口（COM 号）"), portBox,
-                new Label("波特率（常用 9600 或 115200）"), baudField);
+                new Label("波特率"), baudField);
         content.setPadding(new Insets(12));
 
         Dialog<ButtonType> dialog = new Dialog<>();
